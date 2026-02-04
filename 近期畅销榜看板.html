@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>近期畅销榜产品看板（本地版）</title>
+    <style>
+      :root{
+        --bg:#0b1020; --card:#111a33; --muted:#9aa6c6; --text:#e9eeff; --line:#223055;
+        --accent:#6ea8ff; --accent2:#7cf0c4; --warn:#ffce6e; --danger:#ff7a7a;
+        --radius:14px;
+      }
+      *{box-sizing:border-box}
+      body{
+        margin:0;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+          Arial, "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+        background: radial-gradient(1200px 700px at 15% 0%, #18234a 0%, rgba(24,35,74,0) 55%),
+          radial-gradient(900px 650px at 90% 15%, #143458 0%, rgba(20,52,88,0) 55%),
+          var(--bg);
+        color:var(--text);
+      }
+      a{color:var(--accent)}
+      .wrap{max-width:1200px;margin:0 auto;padding:20px}
+      .top{
+        display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;
+        padding:10px 2px 14px 2px;
+      }
+      .title h1{margin:0;font-size:20px;letter-spacing:.2px}
+      .title .sub{margin-top:6px;color:var(--muted);font-size:12px;line-height:1.5}
+      .pill{
+        display:inline-flex;align-items:center;gap:8px;
+        background:rgba(255,255,255,.06);
+        border:1px solid rgba(255,255,255,.08);
+        padding:8px 10px;border-radius:999px;font-size:12px;color:var(--muted)
+      }
+      .grid{
+        display:grid;gap:12px;
+        grid-template-columns: repeat(12, 1fr);
+      }
+      .card{
+        background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.03));
+        border:1px solid rgba(255,255,255,.08);
+        border-radius: var(--radius);
+        padding:14px;
+        box-shadow: 0 10px 30px rgba(0,0,0,.25);
+        min-height: 80px;
+      }
+      .kpi{grid-column: span 3;}
+      .kpi .k{color:var(--muted);font-size:12px}
+      .kpi .v{margin-top:8px;font-size:24px;font-weight:650}
+      .kpi .h{margin-top:6px;color:var(--muted);font-size:12px}
+
+      .controls{grid-column: 1 / -1; display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+      .input, select{
+        background: rgba(255,255,255,.06);
+        border: 1px solid rgba(255,255,255,.1);
+        color: var(--text);
+        border-radius: 12px;
+        padding: 10px 12px;
+        outline: none;
+        font-size: 13px;
+      }
+      .input{min-width: 260px; flex: 1}
+      select{min-width: 180px}
+      .btn{
+        background: rgba(110,168,255,.14);
+        border:1px solid rgba(110,168,255,.25);
+        color: var(--text);
+        padding: 10px 12px;
+        border-radius: 12px;
+        cursor:pointer;
+        font-size: 13px;
+      }
+      .btn:hover{border-color: rgba(110,168,255,.45)}
+
+      .charts{grid-column: 1 / -1; display:grid; gap:12px; grid-template-columns: repeat(12, 1fr)}
+      .chart{grid-column: span 6; height: 320px; padding: 0}
+      .chart .hd{padding:14px 14px 0 14px; color:var(--muted); font-size: 12px}
+      .chart .bd{height: 278px; padding: 6px 8px 10px 8px}
+      .chart .bd > div{width: 100%; height: 100%}
+
+      .table{grid-column: 1 / -1; padding:0}
+      table{width:100%; border-collapse: collapse}
+      thead th{
+        text-align:left; font-size:12px; color: var(--muted);
+        padding: 12px 14px;
+        border-bottom: 1px solid rgba(255,255,255,.1);
+        position: sticky; top: 0; background: rgba(17,26,51,.95); backdrop-filter: blur(10px);
+        z-index: 1;
+      }
+      tbody td{
+        padding: 12px 14px;
+        border-bottom: 1px solid rgba(255,255,255,.06);
+        vertical-align: top;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      tbody tr:hover{background: rgba(110,168,255,.06)}
+      .tag{
+        display:inline-block;
+        font-size: 12px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        border:1px solid rgba(255,255,255,.12);
+        color: var(--muted);
+        margin: 0 6px 6px 0;
+        background: rgba(255,255,255,.04);
+        white-space: nowrap;
+      }
+      .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;}
+      .muted{color:var(--muted)}
+      .warn{color:var(--warn)}
+      .danger{color:var(--danger)}
+      .note{grid-column: 1 / -1; color:var(--muted); font-size: 12px; line-height: 1.6}
+      .footer{margin-top:12px; color:var(--muted); font-size: 12px}
+      @media (max-width: 980px){
+        .kpi{grid-column: span 6;}
+        .chart{grid-column: span 12;}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="top">
+        <div class="title">
+          <h1>近期畅销榜产品看板（本地版）</h1>
+          <div class="sub">
+            数据基于：<span class="mono">近期畅销榜产品基础信息汇总.md</span>（8/18–12/15 记录口径混合，按原文保留）
+          </div>
+        </div>
+        <div class="pill" id="envPill">图表组件：检测中…</div>
+      </div>
+
+      <div class="grid">
+        <div class="card kpi">
+          <div class="k">产品总数（表一）</div>
+          <div class="v" id="kpiTotal">—</div>
+          <div class="h">按“新上畅销榜产品表”去重后的条目数</div>
+        </div>
+        <div class="card kpi">
+          <div class="k">有明确日期&排名</div>
+          <div class="v" id="kpiHasRank">—</div>
+          <div class="h">用于“日期-排名散点”分析</div>
+        </div>
+        <div class="card kpi">
+          <div class="k">平台口径覆盖</div>
+          <div class="v" id="kpiPlatforms">—</div>
+          <div class="h">按“iOS/微信/抖音/小程序/未指明”归类</div>
+        </div>
+        <div class="card kpi">
+          <div class="k">厂商字段覆盖</div>
+          <div class="v" id="kpiCompany">—</div>
+          <div class="h">含“发行/研发/厂商（原文）”任一字段</div>
+        </div>
+
+        <div class="card controls">
+          <input class="input" id="q" placeholder="搜索：产品名 / 厂商 / 玩法关键词 / 备注（支持模糊）" />
+          <select id="month">
+            <option value="">月份：全部</option>
+          </select>
+          <select id="platform">
+            <option value="">平台口径：全部</option>
+          </select>
+          <select id="focus">
+            <option value="">关注：全部</option>
+            <option value="1">仅“重点关注”</option>
+            <option value="0">排除“重点关注”</option>
+          </select>
+          <button class="btn" id="btnReset">重置筛选</button>
+        </div>
+
+        <div class="charts">
+          <div class="card chart">
+            <div class="hd">按月份新增（首次记录）</div>
+            <div class="bd"><div id="cMonth"></div></div>
+          </div>
+          <div class="card chart">
+            <div class="hd">平台口径分布</div>
+            <div class="bd"><div id="cPlatform"></div></div>
+          </div>
+          <div class="card chart">
+            <div class="hd">厂商/发行/研发（原文）出现频次 Top 10</div>
+            <div class="bd"><div id="cCompany"></div></div>
+          </div>
+          <div class="card chart">
+            <div class="hd">日期-排名散点（有明确“月/日 + 名次”的条目）</div>
+            <div class="bd"><div id="cScatter"></div></div>
+          </div>
+        </div>
+
+        <div class="card table">
+          <div style="padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:1px solid rgba(255,255,255,.08)">
+            <div class="muted" style="font-size:12px">
+              明细（当前筛选后：<span class="mono" id="rowCount">—</span> 条）
+            </div>
+            <div class="muted" style="font-size:12px">
+              口径提示：同一产品可能在不同平台出现；此看板以“汇总表条目”为准
+            </div>
+          </div>
+          <div style="max-height: 520px; overflow:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:140px">产品</th>
+                  <th style="width:140px">平台口径</th>
+                  <th style="width:240px">玩法/题材关键词</th>
+                  <th style="width:210px">厂商/发行/研发</th>
+                  <th style="width:160px">首次记录</th>
+                  <th>趋势/备注</th>
+                </tr>
+              </thead>
+              <tbody id="tb"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card note">
+          <div style="font-weight:650; color: var(--text); margin-bottom:6px">使用说明（重点）</div>
+          <div>
+            - 这是<strong>静态本地看板</strong>：双击即可打开（建议用 Edge/Chrome）。<br />
+            - 图表使用 ECharts CDN：若你电脑无法访问外网，图表会降级为“只显示表格与筛选”，不影响查看明细。<br />
+            - 如果你后续要接入更多周报/新表格，我建议把数据抽成 JSON，再做自动化更新（我也可以帮你加一个一键生成脚本）。
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        生成时间：<span id="genTime" class="mono">—</span> ｜ 数据来源：当前目录下文本记录（原文口径保留）
+      </div>
+    </div>
+
+    <script>
+      // 尝试从多个 CDN 加载 ECharts（提高在不同网络环境下的可用性）
+      // 若全部失败，将自动降级为“仅表格 + 筛选”
+      function loadScript(url){
+        return new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = url;
+          s.async = true;
+          s.onload = () => resolve(url);
+          s.onerror = () => reject(new Error("load failed: " + url));
+          document.head.appendChild(s);
+        });
+      }
+
+      async function ensureECharts(){
+        if (window.echarts) return { ok:true, via:"preloaded" };
+        const candidates = [
+          "https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js",
+          "https://unpkg.com/echarts@5/dist/echarts.min.js",
+          "https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js",
+          // 国内常见镜像（不保证长期可用，作为兜底）
+          "https://cdn.staticfile.org/echarts/5.5.0/echarts.min.js"
+        ];
+        for (const url of candidates){
+          try{
+            const via = await loadScript(url);
+            if (window.echarts) return { ok:true, via };
+          }catch(_e){}
+        }
+        return { ok:false, via:"none" };
+      }
+
+      // 数据：从《近期畅销榜产品基础信息汇总.md》表一手工结构化（后续可改为脚本自动生成）
+      // 字段说明：
+      // - monthKey: "2024-08" 便于聚合
+      // - date: "2024-08-25"（若只有月/日，按 2024 年补齐；无则留空）
+      // - rank: 数字（名次）
+      // - focus: 是否属于“重点关注”
+      const PRODUCTS = [
+        {name:"冒险之星", platform:"小程序（未指明）", tags:["老虎机","自走棋","肉鸽","Lucky Offense原型"], company:"大梦", date:"2024-08-25", monthKey:"2024-08", rank:58, trend:"—", note:"玩法原型明确", focus:false},
+        {name:"寸心之争", platform:"小程序（未指明）", tags:["马甲包"], company:"9130", date:"2024-08-25", monthKey:"2024-08", rank:60, trend:"—", note:"可忽略（原文）", focus:false},
+        {name:"秘密花园HD", platform:"小程序（未指明）", tags:["养花","模拟经营"], company:"深圳天符", date:"2024-08-25", monthKey:"2024-08", rank:87, trend:"—", note:"—", focus:false},
+        {name:"口袋诛魔", platform:"小程序（未指明）", tags:["回合制","幻灵马甲包"], company:"天纵", date:"2024-09-01", monthKey:"2024-09", rank:20, trend:"—", note:"新进榜", focus:false},
+        {name:"凡人修仙传：星海飞驰", platform:"小程序（未指明）", tags:["MMORPG"], company:"海拓", date:"2024-09-01", monthKey:"2024-09", rank:53, trend:"刚测试", note:"新进榜", focus:false},
+        {name:"智能觉醒", platform:"小程序（未指明）", tags:["九州马甲包","擦边素材"], company:"9130", date:"2024-09-08", monthKey:"2024-09", rank:53, trend:"多马甲包（约5个）", note:"新进榜", focus:false},
+        {name:"绝世仙王", platform:"小程序（未指明）", tags:["MMO"], company:"研发：上海冰风", date:"2024-09-08", monthKey:"2024-09", rank:74, trend:"老产品（21年）", note:"新进榜", focus:false},
+        {name:"源星战域", platform:"小程序（未指明）", tags:["青云决换皮","赛博像素","组队玩法"], company:"元游", date:"2024-09-22", monthKey:"2024-09", rank:11, trend:"上升快；组队玩法值得学习", note:"9/17入榜25名（原文）", focus:false},
+        {name:"御妖伏魔录", platform:"小程序（未指明）", tags:["道士换皮","暗黑西游风"], company:"游雁", date:"2024-09-22", monthKey:"2024-09", rank:69, trend:"表现一般；排名变化不大", note:"9/19入榜（原文）", focus:false},
+        {name:"幸福小渔村", platform:"小程序（未指明）", tags:["Q版","捕鱼","社区","图鉴","领地经营"], company:"北京奇妙森林", date:"2024-09-22", monthKey:"2024-09", rank:66, trend:"—", note:"新进榜", focus:false},
+        {name:"坦克无敌", platform:"小程序（未指明）", tags:["横版","坦克射击"], company:"武汉微派", date:"2024-09-22", monthKey:"2024-09", rank:94, trend:"无需关注（原文）", note:"新进榜", focus:false},
+        {name:"永夜降临：复苏", platform:"小程序（未指明）", tags:["二次元","放置","卡牌"], company:"诗悦", date:"2024-09-22", monthKey:"2024-09", rank:null, trend:"可持续关注", note:"新入榜（当周在榜，未给名次）", focus:false},
+        {name:"最强斗王", platform:"小程序（未指明）", tags:["几何王国换皮"], company:"研发：北京畅游时界", date:"2024-10-13", monthKey:"2024-10", rank:15, trend:"—", note:"新进榜", focus:false},
+        {name:"云端之约", platform:"小程序（未指明）", tags:["幻灵红包版","福利"], company:"天纵", date:"2024-10-13", monthKey:"2024-10", rank:19, trend:"红包版近期跑起来较多", note:"新进榜", focus:false},
+        {name:"英雄杀", platform:"小程序（未指明）", tags:["卡牌"], company:"腾讯", date:"2024-10-13", monthKey:"2024-10", rank:80, trend:"下滑明显，疑似将出榜", note:"新进榜", focus:false},
+        {name:"兵器王者", platform:"小程序（未指明）", tags:["休闲益智","IAAP","抖音收益"], company:"研发：蓝飞", date:"2024-10-13", monthKey:"2024-10", rank:83, trend:"基本无买量", note:"新进榜", focus:false},
+        {name:"剑侠世界：起源", platform:"小程序（未指明）", tags:["MMO"], company:"西山居", date:"2024-10-18", monthKey:"2024-10", rank:61, trend:"—", note:"10/18入榜；10/20周报61名", focus:false},
+        {name:"虎卫战神", platform:"小程序（未指明）", tags:["传奇"], company:"—", date:"2024-10-18", monthKey:"2024-10", rank:66, trend:"快进快出（10/31跌出，汇总）", note:"10/18入榜；10/20周报66名", focus:false},
+        {name:"主公顶住", platform:"小程序（未指明）", tags:["三国","轻度SLG"], company:"游盛（自研自发）", date:"2024-10-17", monthKey:"2024-10", rank:74, trend:"—", note:"10/17上榜74名", focus:false},
+        {name:"一代掌门", platform:"小程序（未指明）", tags:["卡牌"], company:"研发：成都风吟", date:"2024-10-20", monthKey:"2024-10", rank:82, trend:"—", note:"10/20周报82名", focus:false},
+        {name:"山海传说", platform:"小程序（未指明）", tags:["Q版山海经","卡牌","放置RPG"], company:"星辉（找北辰定制）", date:"2024-10-27", monthKey:"2024-10", rank:42, trend:"—", note:"新进榜", focus:false},
+        {name:"向往的生活", platform:"小程序（未指明）", tags:["女性","二合","IP"], company:"必凡（芒果IP，自研）", date:"2024-10-24", monthKey:"2024-10", rank:47, trend:"截至12月维持微信畅销约20左右（汇总）", note:"10/27周报47名；汇总提到曾到85", focus:false},
+        {name:"魔法与王国", platform:"小程序畅销榜", tags:["魔兽题材","放置"], company:"—", date:"2024-11-03", monthKey:"2024-11", rank:96, trend:"—", note:"11/3入榜（汇总）", focus:false},
+        {name:"百战群英", platform:"小程序畅销榜", tags:["横板","卡牌SLG"], company:"研发：忆游未尽", date:"2024-11-08", monthKey:"2024-11", rank:70, trend:"—", note:"11/8入榜（汇总）", focus:false},
+        {name:"英雄快跑", platform:"小程序畅销榜", tags:["盗墓题材","卡牌"], company:"天游自研（天刃主体）", date:"2024-11-16", monthKey:"2024-11", rank:87, trend:"关注题材买量测试", note:"11/16进榜（汇总）", focus:false},
+        {name:"遗弃之地", platform:"小程序畅销榜", tags:["横屏","塔防","中式民俗恐怖"], company:"豪滕自研", date:"2024-11-17", monthKey:"2024-11", rank:24, trend:"冲榜快；题材吸量强；合规/长线需观察", note:"11/17入榜（汇总）", focus:false},
+        {name:"全民雷霆战机", platform:"小程序畅销榜", tags:["打飞机"], company:"乐否研发；猕猴桃代理", date:"2024-11-23", monthKey:"2024-11", rank:100, trend:"次日跌出（汇总）", note:"关注打飞机品类后续", focus:false},
+        {name:"逆袭的旅程", platform:"小程序畅销榜", tags:["二合"], company:"卡日曲自研", date:"2024-11-18", monthKey:"2024-11", rank:98, trend:"短期冲榜后快速下滑", note:"11/18入榜（汇总）", focus:false},
+        {name:"生存33天", platform:"小程序畅销榜", tags:["轰隆隆like"], company:"37手游发行；自研项目", date:"2024-11-27", monthKey:"2024-11", rank:71, trend:"至12/15来到畅销前5（汇总）", note:"11/27入榜（汇总）", focus:false},
+        {name:"吨吨战纪", platform:"小程序畅销榜", tags:["卡牌RPG"], company:"深圳全民发行；研发武汉泰坦", date:"2024-11-26", monthKey:"2024-11", rank:null, trend:"若稳定在榜代表模型验证", note:"汇总给出：小程序排56", focus:false},
+        {name:"仙域轮回", platform:"小程序畅销榜", tags:["横板MMO","马甲包"], company:"研发：上海冰风", date:"2024-11-27", monthKey:"2024-11", rank:null, trend:"吃APP用户；无差异化", note:"汇总给出：小程序排83", focus:false},
+        {name:"援军来了", platform:"小程序畅销榜", tags:["肉鸽塔防"], company:"研发：上海炎魔", date:"2024-11-30", monthKey:"2024-11", rank:100, trend:"24年曾以“远征启示录”上过畅销前50", note:"11/30上榜（汇总）", focus:false},
+        {name:"境·界 刀鸣", platform:"iOS畅销榜", tags:["死神IP","动作"], company:"字节；研发奥术", date:"2024-11-21", monthKey:"2024-11", rank:16, trend:"免费榜持续第1（原文）", note:"关注字节发行长期策略", focus:false},
+        {name:"酋长你别跑", platform:"iOS畅销榜", tags:["暗黑","肉鸽","刷宝"], company:"漫灵；研发杭州炫趣", date:"2024-11-28", monthKey:"2024-11", rank:96, trend:"—", note:"11/28上iOS畅销（汇总）", focus:false},
+        {name:"极道狂彪", platform:"微信畅销", tags:["ARPG","红包版"], company:"游雁研发；7477发行", date:"2024-12-04", monthKey:"2024-12", rank:null, trend:"—", note:"12/4新进微信畅销（汇总）", focus:false},
+        {name:"天龙八部2：飞龙战天", platform:"微信畅销", tags:["MMO"], company:"贪玩代理；研发天津阅龙", date:"2024-12-04", monthKey:"2024-12", rank:null, trend:"—", note:"12/4新进微信畅销（汇总）", focus:false},
+        {name:"封天记", platform:"小程序/微信（未指明）", tags:["ARPG","幻灵马甲"], company:"天纵", date:"2024-12-01", monthKey:"2024-12", rank:null, trend:"上榜快下得快（汇总）", note:"常规监控", focus:false},
+        {name:"疯狂水世界（海上末日）", platform:"抖小畅销榜", tags:["末日","废土生存"], company:"益世界发行；研发上海歌戏", date:"2024-12-10", monthKey:"2024-12", rank:21, trend:"低客单+快回本打法；关注LTV/CPI与内容供给", note:"12/8-12/15观察", focus:false},
+        {name:"足球大人物", platform:"小程序畅销榜", tags:["轻量足球","策略养成"], company:"37手游发行；研发上海哈里奥", date:"2024-12-10", monthKey:"2024-12", rank:50, trend:"预判可能回落；看包装与授权预期", note:"微小排名约50（原文）", focus:false},
+      ];
+
+      // “重点关注”（表二）标记
+      const FOCUS_SET = new Set(["道友来挖宝","永远的蔚蓝星球","佣兵小镇","奔奔王国","我的花园世界","机智逃脱"]);
+      // 重点关注条目未必在表一中出现（如道友来挖宝/蔚蓝星球等），这里补充为独立条目，便于看板统一检索/展示
+      const FOCUS_ONLY = [
+        {name:"道友来挖宝", platform:"小程序畅销版", tags:["挂机","开箱挖宝","回合阵容策略"], company:"—", date:"2024-09-22", monthKey:"2024-09", rank:1, trend:"登顶（原文）", note:"值得拆解：减法策略但不缺深度", focus:true},
+        {name:"永远的蔚蓝星球", platform:"小程序畅销版 / iOS畅销", tags:["塔防/策略（原文未展开）"], company:"—", date:"2024-09-22", monthKey:"2024-09", rank:6, trend:"9/8：10名；9/22：升到第6；iOS畅销恢复34", note:"稳定上升势头，强调游戏性", focus:true},
+        {name:"佣兵小镇", platform:"小程序畅销版", tags:["模拟经营入局","卡牌/养成"], company:"—", date:"2024-09-08", monthKey:"2024-09", rank:18, trend:"升幅大（原文）", note:"抖音/微信倍率：抖音7天3.7倍；微信30天7", focus:true},
+        {name:"奔奔王国", platform:"小程序畅销版 / iOS免费/畅销", tags:["kingshot方向"], company:"点点", date:"2024-09-15", monthKey:"2024-09", rank:24, trend:"iOS免费14；畅销95（原文）", note:"海外验证；估计继续大推", focus:true},
+        {name:"我的花园世界", platform:"iOS畅销 / 小程序", tags:["女性向","真花/养花","模拟经营"], company:"摩多（原文）", date:"2024-09-22", monthKey:"2024-09", rank:17, trend:"持续上升；小程序出来了", note:"也被提到可与“福利化”结合", focus:true},
+        {name:"机智逃脱", platform:"小程序畅销版", tags:["女性","微恐","二合","剧情向"], company:"必凡；研发北京（蓝色奥义，原文）", date:"2024-09-15", monthKey:"2024-09", rank:54, trend:"持续爬升（原文）", note:"方向：女性+微恐", focus:true},
+      ];
+
+      const ALL = (() => {
+        const map = new Map();
+        for (const p of PRODUCTS) map.set(p.name, {...p, focus: FOCUS_SET.has(p.name) || !!p.focus});
+        for (const p of FOCUS_ONLY) if (!map.has(p.name)) map.set(p.name, p);
+        return Array.from(map.values());
+      })();
+
+      function normalizePlatform(p){
+        const s = (p || "").toLowerCase();
+        if (s.includes("ios")) return "iOS";
+        if (s.includes("微信")) return "微信";
+        if (s.includes("抖")) return "抖音";
+        if (s.includes("小程序")) return "小程序";
+        return "未指明";
+      }
+      function monthLabel(key){ return key ? key.replace("2024-","") : "—"; }
+      function safe(n){ return (n === null || n === undefined || n === "") ? "—" : String(n); }
+
+      function buildFilters(){
+        const months = Array.from(new Set(ALL.map(x => x.monthKey).filter(Boolean))).sort();
+        const monthSel = document.getElementById("month");
+        for (const m of months){
+          const opt = document.createElement("option");
+          opt.value = m; opt.textContent = `月份：${monthLabel(m)}`;
+          monthSel.appendChild(opt);
+        }
+        const plats = Array.from(new Set(ALL.map(x => normalizePlatform(x.platform)))).sort((a,b)=>a.localeCompare(b,"zh"));
+        const platSel = document.getElementById("platform");
+        for (const p of plats){
+          const opt = document.createElement("option");
+          opt.value = p; opt.textContent = `平台：${p}`;
+          platSel.appendChild(opt);
+        }
+      }
+
+      function filterData(){
+        const q = (document.getElementById("q").value || "").trim().toLowerCase();
+        const month = document.getElementById("month").value;
+        const platform = document.getElementById("platform").value;
+        const focus = document.getElementById("focus").value;
+
+        return ALL.filter(x => {
+          if (month && x.monthKey !== month) return false;
+          if (platform && normalizePlatform(x.platform) !== platform) return false;
+          if (focus === "1" && !x.focus) return false;
+          if (focus === "0" && x.focus) return false;
+          if (!q) return true;
+          const hay = [
+            x.name, x.platform, x.company, (x.tags||[]).join(" "), x.trend, x.note,
+            x.date ? x.date : "", x.monthKey ? x.monthKey : "", x.rank !== null ? String(x.rank) : ""
+          ].join(" ").toLowerCase();
+          return hay.includes(q);
+        });
+      }
+
+      function renderTable(rows){
+        const tb = document.getElementById("tb");
+        tb.innerHTML = "";
+        for (const x of rows){
+          const tr = document.createElement("tr");
+          const tagsHtml = (x.tags || []).slice(0, 10).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join("");
+          const first = `${x.date ? x.date : "—"}${x.rank !== null && x.rank !== undefined ? ` / ${x.rank}名` : ""}`;
+          tr.innerHTML = `
+            <td>
+              <div style="font-weight:650">${escapeHtml(x.name)}</div>
+              ${x.focus ? `<div class="warn" style="font-size:12px;margin-top:6px">重点关注</div>` : ``}
+            </td>
+            <td>${escapeHtml(x.platform || "—")}<div class="muted" style="font-size:12px;margin-top:6px">${normalizePlatform(x.platform)}</div></td>
+            <td>${tagsHtml || `<span class="muted">—</span>`}</td>
+            <td>${escapeHtml(x.company || "—")}</td>
+            <td class="mono">${escapeHtml(first)}</td>
+            <td>
+              <div>${escapeHtml(x.trend || "—")}</div>
+              ${x.note ? `<div class="muted" style="margin-top:6px">${escapeHtml(x.note)}</div>` : ``}
+            </td>
+          `;
+          tb.appendChild(tr);
+        }
+        document.getElementById("rowCount").textContent = rows.length;
+      }
+
+      function computeKPIs(){
+        const total = PRODUCTS.length;
+        const hasRank = ALL.filter(x => x.date && typeof x.rank === "number").length;
+        const platforms = new Set(ALL.map(x => normalizePlatform(x.platform)));
+        const companyCov = ALL.filter(x => (x.company || "").trim() && x.company.trim() !== "—").length;
+        document.getElementById("kpiTotal").textContent = total;
+        document.getElementById("kpiHasRank").textContent = hasRank;
+        document.getElementById("kpiPlatforms").textContent = platforms.size;
+        document.getElementById("kpiCompany").textContent = `${companyCov}/${ALL.length}`;
+      }
+
+      function freqCount(items, keyFn){
+        const m = new Map();
+        for (const it of items){
+          const k = keyFn(it);
+          if (!k) continue;
+          m.set(k, (m.get(k) || 0) + 1);
+        }
+        return Array.from(m.entries()).sort((a,b)=>b[1]-a[1]);
+      }
+
+      function renderCharts(rows, echartsVia){
+        if (!window.echarts){
+          document.getElementById("envPill").innerHTML = `图表组件：<span class="danger">未加载（离线/被拦截）</span>｜已降级为表格模式`;
+          return;
+        }
+        const viaText = echartsVia ? `（${escapeHtml(echartsVia)}）` : "";
+        document.getElementById("envPill").innerHTML = `图表组件：<span style="color:var(--accent2)">ECharts 已加载</span> ${viaText}`;
+
+        // 1) 月份新增
+        const byMonth = freqCount(rows.filter(x => x.monthKey), x => x.monthKey);
+        const xM = byMonth.map(([k]) => monthLabel(k));
+        const yM = byMonth.map(([,v]) => v);
+        const cMonth = echarts.init(document.getElementById("cMonth"));
+        cMonth.setOption({
+          backgroundColor:"transparent",
+          grid:{left:40,right:18,top:18,bottom:28},
+          xAxis:{type:"category",data:xM,axisLine:{lineStyle:{color:"rgba(255,255,255,.2)"}},axisLabel:{color:"rgba(233,238,255,.75)"}},
+          yAxis:{type:"value",axisLine:{show:false},splitLine:{lineStyle:{color:"rgba(255,255,255,.08)"}},axisLabel:{color:"rgba(233,238,255,.65)"}},
+          tooltip:{trigger:"axis"},
+          series:[{type:"bar",data:yM,barWidth:18,itemStyle:{color:"rgba(110,168,255,.9)"}}]
+        });
+
+        // 2) 平台分布
+        const byPlat = freqCount(rows, x => normalizePlatform(x.platform));
+        const cPlat = echarts.init(document.getElementById("cPlatform"));
+        cPlat.setOption({
+          backgroundColor:"transparent",
+          tooltip:{trigger:"item"},
+          series:[{
+            type:"pie",
+            radius:["35%","68%"],
+            avoidLabelOverlap:true,
+            label:{color:"rgba(233,238,255,.75)"},
+            labelLine:{lineStyle:{color:"rgba(255,255,255,.25)"}},
+            data: byPlat.map(([k,v]) => ({name:k,value:v}))
+          }]
+        });
+
+        // 3) 厂商 Top10（简单按 company 字段做频次，保留原文）
+        const byCompany = freqCount(rows, x => (x.company || "").trim() && x.company.trim() !== "—" ? x.company.trim() : "");
+        const top10 = byCompany.slice(0,10);
+        const cCo = echarts.init(document.getElementById("cCompany"));
+        cCo.setOption({
+          backgroundColor:"transparent",
+          grid:{left:120,right:20,top:10,bottom:20},
+          xAxis:{type:"value",axisLine:{show:false},splitLine:{lineStyle:{color:"rgba(255,255,255,.08)"}},axisLabel:{color:"rgba(233,238,255,.65)"}},
+          yAxis:{type:"category",data:top10.map(([k])=>k),axisLine:{lineStyle:{color:"rgba(255,255,255,.2)"}},axisLabel:{color:"rgba(233,238,255,.75)",width:110,overflow:"truncate"}},
+          tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},
+          series:[{type:"bar",data:top10.map(([,v])=>v),barWidth:14,itemStyle:{color:"rgba(124,240,196,.85)"}}]
+        });
+
+        // 4) 日期-排名散点（rank 越小越靠前，y 轴反向）
+        const pts = rows.filter(x => x.date && typeof x.rank === "number").map(x => ({
+          name: x.name,
+          value: [x.date, x.rank],
+          platform: normalizePlatform(x.platform),
+          focus: !!x.focus
+        }));
+        const cSc = echarts.init(document.getElementById("cScatter"));
+        cSc.setOption({
+          backgroundColor:"transparent",
+          grid:{left:48,right:18,top:18,bottom:35},
+          xAxis:{type:"time",axisLine:{lineStyle:{color:"rgba(255,255,255,.2)"}},axisLabel:{color:"rgba(233,238,255,.65)"}},
+          yAxis:{type:"value",inverse:true,axisLine:{show:false},splitLine:{lineStyle:{color:"rgba(255,255,255,.08)"}},axisLabel:{color:"rgba(233,238,255,.65)"}},
+          tooltip:{
+            trigger:"item",
+            formatter: (p) => {
+              const d = new Date(p.value[0]);
+              const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+              return `<div><strong>${escapeHtml(p.name)}</strong></div>
+                      <div class="muted">日期：${ds}</div>
+                      <div class="muted">名次：${p.value[1]}名</div>
+                      <div class="muted">平台：${escapeHtml(p.data.platform)}</div>
+                      <div class="muted">${p.data.focus ? "重点关注" : ""}</div>`;
+            }
+          },
+          series:[{
+            type:"scatter",
+            data: pts,
+            symbolSize: (v, p) => p.data.focus ? 14 : 10,
+            itemStyle:{
+              color: (p) => p.data.focus ? "rgba(255,206,110,.95)" : "rgba(110,168,255,.85)"
+            }
+          }]
+        });
+
+        window.addEventListener("resize", () => { cMonth.resize(); cPlat.resize(); cCo.resize(); cSc.resize(); });
+      }
+
+      function escapeHtml(s){
+        return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" }[c]));
+      }
+
+      function rerender(echartsVia){
+        const rows = filterData();
+        renderTable(rows);
+        renderCharts(rows, echartsVia);
+      }
+
+      async function init(){
+        document.getElementById("genTime").textContent = new Date().toISOString().replace("T"," ").slice(0,19);
+        computeKPIs();
+        buildFilters();
+        const ech = await ensureECharts();
+        rerender(ech.ok ? ech.via : "");
+
+        for (const id of ["q","month","platform","focus"]){
+          document.getElementById(id).addEventListener(id === "q" ? "input" : "change", () => {
+            // 重新渲染会重建 echarts 实例；简单起见先清空容器，避免叠图
+            for (const el of ["cMonth","cPlatform","cCompany","cScatter"]){
+              const dom = document.getElementById(el);
+              if (dom) dom.innerHTML = "";
+            }
+            rerender(ech.ok ? ech.via : "");
+          });
+        }
+
+        document.getElementById("btnReset").addEventListener("click", () => {
+          document.getElementById("q").value = "";
+          document.getElementById("month").value = "";
+          document.getElementById("platform").value = "";
+          document.getElementById("focus").value = "";
+          for (const el of ["cMonth","cPlatform","cCompany","cScatter"]){
+            const dom = document.getElementById(el);
+            if (dom) dom.innerHTML = "";
+          }
+          rerender(ech.ok ? ech.via : "");
+        });
+      }
+
+      init();
+    </script>
+  </body>
+</html>
+
